@@ -553,7 +553,7 @@ function contarUso(t,p=""){
     if(!/(^|\.)tablaperiodica3d\.com$/.test(location.hostname)||localStorage.getItem("no-contar")==="1"||yaContado.has(t+p))return;
     yaContado.add(t+p);
     const de=document.referrer?new URL(document.referrer).hostname:"";
-    navigator.sendBeacon("https://plantillas-excell.com/vt.php",JSON.stringify({t,p:String(p),r:de,z:Intl.DateTimeFormat().resolvedOptions().timeZone||""}));
+    navigator.sendBeacon("https://plantillas-excell.com/tabla-api/",JSON.stringify({t,p:String(p),r:de,z:Intl.DateTimeFormat().resolvedOptions().timeZone||""}));
   }catch{}
 }
 contarUso("v");

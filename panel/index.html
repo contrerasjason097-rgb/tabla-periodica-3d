@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Visitas de la tabla periódica</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main class="puerta" id="puerta" hidden>
+<h1 id="p-titulo">Visitas de tu tabla</h1>
+<p id="p-error" class="error" role="alert" hidden></p>
+<form id="p-form">
+<label id="l-codigo" hidden>Código de un solo uso<input id="p-codigo" autocomplete="off" autocapitalize="characters"></label>
+<label>Contraseña<input id="p-clave" type="password" required autocomplete="current-password"></label>
+<label id="l-repite" hidden>Repítela<input id="p-repite" type="password" autocomplete="new-password"></label>
+<button id="p-boton">Entrar</button>
+</form>
+</main>
+<div id="panel" hidden>
+<header><div class="ancho">
+<h1>Visitas de tu tabla</h1>
+<div role="group" aria-label="Periodo" id="periodo"><button data-d="1">Hoy</button><button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button><button data-d="365">1 año</button></div>
+<p class="resumen" aria-live="polite"><span><b id="visitas">–</b> visitas</span><span><b id="visitantes">–</b> visitantes</span><span id="ahora">Cargando…</span></p>
+</div></header>
+<main class="ancho">
+<p id="aviso" class="error" role="alert" hidden></p>
+<section class="escena"><h2>Los elementos que más abren</h2><p id="top" class="sub"></p><div class="rueda"><div id="mapa"></div></div></section>
+<section><h2 id="t-serie">Visitas por día</h2><div class="grafica" id="serie"></div></section>
+<div class="dos">
+<section><h2>De dónde llegan</h2><div id="origen"></div></section>
+<section><h2>Sustancias que más unen</h2><div id="sustancias"></div></section>
+<section><h2>Con qué entran</h2><div id="dispositivo"></div></section>
+<section><h2>Zona horaria</h2><div id="zona"></div></section>
+</div>
+<section><h2>A qué hora entran</h2><div class="grafica baja" id="hora"></div></section>
+<section class="notas"><h2>Cómo leer estos números</h2>
+<p><b>Visitas</b> son veces que se abre la página. <b>Visitantes</b> son personas distintas por día. Las horas son del centro de México.</p>
+<p>Para que no se cuenten tus propias visitas, abre una vez <a href="https://tablaperiodica3d.com/#no-contar" target="_blank" rel="noreferrer">este enlace</a> en cada navegador que uses.</p>
+<p><button type="button" id="salir">Salir</button></p></section>
+</main>
+</div>
+<div id="globo" role="status" hidden></div>
+<script src="panel.js" defer></script>
+</body>
+</html>
