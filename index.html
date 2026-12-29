@@ -513,7 +513,7 @@ for(const e of E){
   b.style.gridRow=e.fila;b.style.gridColumn=e.col;
   b.innerHTML=`<small>${e.z}</small><b>${e.sim}</b>`;
   b.title=e.nom;b.setAttribute("aria-label",`${e.nom}, ${e.sim}, número ${e.z}`);
-  b.onclick=()=>{elegir(e.z);if(modo==="unir")agregar(e.z);};
+  b.onclick=()=>{contarUso("e",e.z);elegir(e.z);if(modo==="unir")agregar(e.z);};
   tabla.append(b);botones.push(b);
 }
 tabla.addEventListener("keydown",ev=>{
@@ -545,6 +545,18 @@ const acomodar=()=>{
 ancha.addEventListener("change",acomodar);acomodar();
 
 let actual=null,atomo=null;
+/* contador propio de visitas: sin cookies; solo en la página publicada */
+const yaContado=new Set();
+try{if(location.hash==="#no-contar")localStorage.setItem("no-contar","1");}catch{}
+function contarUso(t,p=""){
+  try{
+    if(!/(^|\.)tablaperiodica3d\.com$/.test(location.hostname)||localStorage.getItem("no-contar")==="1"||yaContado.has(t+p))return;
+    yaContado.add(t+p);
+    const de=document.referrer?new URL(document.referrer).hostname:"";
+    navigator.sendBeacon("https://plantillas-excell.com/vt.php",JSON.stringify({t,p:String(p),r:de,z:Intl.DateTimeFormat().resolvedOptions().timeZone||""}));
+  }catch{}
+}
+contarUso("v");
 const plural=(n,s,p)=>`${n} ${n===1?s:p}`;
 function elegir(z,mostrar){
   const e=E[z-1];
@@ -694,6 +706,7 @@ function agregar(z){
   if(molecula&&!MOL.some(m=>cabe(contar([...mezcla,z]),m)))mezcla=[];
   if(mezcla.length>=12){$("uTexto").textContent="Ya hay 12 átomos. Quita uno para agregar otro.";return;}
   mezcla.push(z);revisar();
+  if(molecula)contarUso("m",molecula.f);
 }
 function usarReceta(m){mezcla=[...m.lista];revisar();}
 function revisar(){
@@ -716,7 +729,7 @@ function textoMezcla(c){
   if(mezcla.some(z=>E[z-1].tipo==="noble"))return "Los gases nobles casi no se unen con otros átomos, porque su última capa ya está completa.";
   return "Esta página no tiene una sustancia con esos átomos. Quita alguno o elige una receta.";
 }
-MOL.forEach(m=>{const b=document.createElement("button");b.className="bt";b.innerHTML=m.nom;b.onclick=()=>usarReceta(m);$("uRecetas").append(b);});
+MOL.forEach(m=>{const b=document.createElement("button");b.className="bt";b.innerHTML=m.nom;b.onclick=()=>{contarUso("m",m.f);usarReceta(m);};$("uRecetas").append(b);});
 $("busca").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&modo==="unir"&&!$("nohay").textContent&&ev.target.value.trim()){agregar(actual.z);ev.target.value="";}});
 
 /* ===== VOZ ===== */
@@ -1384,13 +1397,16 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
       <div>
         <p><span data-legal="responsable"></span>, con domicilio en <span data-legal="domicilio"></span>, es responsable de esta página y de los datos personales que reciba por ella.</p>
         <h3>Qué datos pedimos</h3>
-        <p>Ninguno. No hay cuentas, formularios, publicidad ni herramientas para medir visitas, y la página no usa cookies propias. Lo que escribes en el buscador no sale de tu equipo.</p>
+        <p>Ni tu nombre ni tu correo: no hay cuentas, formularios ni publicidad, y la página no usa cookies propias. Lo que escribes en el buscador no sale de tu equipo.</p>
+        <h3>Conteo de visitas</h3>
+        <p>Para saber cuánto se usa la página, un contador propio anota la fecha y la hora, qué elementos y sustancias se abren, el tipo de equipo, la zona horaria, el sitio desde el que llegaste y un código que cambia cada día. No guarda tu dirección IP. Los registros se borran después de unos 13 meses.</p>
         <h3>Qué se guarda en tu equipo</h3>
         <p>Solo la voz que eliges para «Escuchar», para recordarla en tu próxima visita. Puedes borrarla al limpiar los datos del sitio en tu navegador.</p>
         <h3>Servicios de otras empresas</h3>
         <p>Para mostrar la página, tu navegador se conecta con estos servicios, que reciben datos técnicos como tu dirección IP y el tipo de navegador:</p>
         <ul>
           <li>El servicio de alojamiento donde está publicada la página.</li>
+          <li>IONOS, donde funciona el contador de visitas.</li>
           <li>Google Fonts, que entrega la letra. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacidad de Google</a></li>
           <li>jsDelivr, que entrega el programa que dibuja en 3D. <a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net" target="_blank" rel="noopener">Privacidad de jsDelivr</a></li>
         </ul>
@@ -1469,7 +1485,7 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
     responsable:"tablaperiodica3d.com", /* tu marca o nombre comercial */
     domicilio:"Reynosa, Tamaulipas, México",
     correo:"contacto@tablaperiodica3d.com", /* al poner un correo con @ se activa el enlace mailto: */
-    fecha:"28 de diciembre de 2026"
+    fecha:"29 de diciembre de 2026"
   };
   const caja=document.getElementById("legal");
   caja.querySelectorAll("[data-legal]").forEach(n=>{
