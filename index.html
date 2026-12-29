@@ -298,7 +298,7 @@ dd{font-weight:650;font-size:18px;line-height:1.25;font-variant-numeric:tabular-
         <div><dt>Estado a temperatura ambiente</dt><dd id="estado"></dd></div>
       </dl>
     </section>
-    <p class="pagpie">Las masas entre corchetes, como [222], son el número de masa de un isótopo de larga vida, porque esos elementos no tienen isótopos estables. Los neutrones se calculan redondeando la masa atómica y restando los protones.</p>
+    <p class="pagpie">Las masas entre corchetes, como [222], son el número de masa de un isótopo de larga vida, porque esos elementos no tienen isótopos estables. Algunos se repiten, como [247] en el curio y el berkelio. Los neutrones se calculan redondeando la masa atómica y restando los protones.</p>
     <button type="button" class="legalLink" id="abrirLegal" aria-haspopup="dialog">Acerca de / Legal</button>
   </main>
 </div>
@@ -562,8 +562,8 @@ function elegir(z,mostrar){
   $("capas").innerHTML=e.capas.map((n,i)=>`<span>${LETRAS[i]} <b>${n}</b></span>`).join("");
   $("estado").textContent=e.estado;$("dato").textContent=e.dato;
   const n=[];
-  if(EXC[z])n.push("Su configuración es una excepción: no sigue el orden de llenado de la regla de las diagonales.");
   if(z>=104)n.push("Su configuración electrónica es una predicción teórica.");
+  else if(EXC[z])n.push("Su configuración es una excepción: no sigue el orden de llenado de la regla de las diagonales.");
   if(!e.gru)n.push(`Los ${e.per===6?"lantánidos":"actínidos"} se escriben aparte y no suelen llevar número de grupo.`);
   $("nota").textContent=n.join(" ");
   const ult=e.capas.at(-1);
@@ -643,7 +643,7 @@ function textoOrbital(){
 const dibujar=()=>atomo?.orbital(+oSub[0],"spdf".indexOf(oSub[1]),oDir,oCorte);
 
 /* ===== UNIR ÁTOMOS =====
-   z: [símbolo, unido a, distancia en Å, ángulo con, grados, giro con, grados, tipo de enlace] */
+   z: [símbolo, unido a, distancia en Å, ángulo con, grados, giro con, grados, tipo de enlace (1, 2, 3 o 1.5 = deslocalizado)] */
 const CH3=(c,b,a)=>[60,180,-60].map(g=>["H",c,1.09,b,111,a,g]);
 const MOL=[
  {nom:"Agua",f:"H2O",txt:"Los dos hidrógenos forman un ángulo de unos 104.5°. Es la base de la vida.",z:[["O"],["H",0,.958],["H",0,.958,1,104.5]]},
@@ -654,14 +654,14 @@ const MOL=[
  {nom:"Amoniaco",f:"NH3",txt:"Tiene un olor muy fuerte. Con él se fabrican fertilizantes.",z:[["N"],["H",0,1.012],["H",0,1.012,1,106.8],["H",0,1.012,1,106.8,2,114]]},
  {nom:"Hidrógeno gaseoso",f:"H2",txt:"Es la molécula más pequeña: dos átomos comparten un par de electrones.",z:[["H"],["H",0,.74]]},
  {nom:"Nitrógeno del aire",f:"N2",txt:"Comparten tres pares de electrones: es uno de los enlaces más fuertes que hay.",z:[["N"],["N",0,1.10,0,0,0,0,3]]},
- {nom:"Ozono",f:"O3",txt:"En la parte alta de la atmósfera nos protege de los rayos ultravioleta. Sus dos enlaces son iguales: un punto medio entre simple y doble.",z:[["O"],["O",0,1.28,0,0,0,0,2],["O",0,1.28,1,116.8]],libres:[2,4,6]},
+ {nom:"Ozono",f:"O3",txt:"En la parte alta de la atmósfera nos protege de los rayos ultravioleta. Sus dos enlaces son iguales: un punto medio entre simple y doble.",z:[["O"],["O",0,1.28,0,0,0,0,1.5],["O",0,1.28,1,116.8,0,0,1.5]],libres:[2,5,5]},
  {nom:"Agua oxigenada",f:"H2O2",txt:"Mezclada con agua se usa como desinfectante. Tiene un oxígeno más que el agua.",z:[["O"],["O",0,1.47],["H",0,.97,1,100],["H",1,.97,0,100,2,112]]},
  {nom:"Monóxido de carbono",f:"CO",txt:"Es un gas tóxico sin olor. Sale cuando algo se quema con poco oxígeno.",z:[["C"],["O",0,1.13,0,0,0,0,3]],libres:[2,2]},
  {nom:"Cloro gaseoso",f:"Cl2",txt:"Es un gas verde amarillento y tóxico.",z:[["Cl"],["Cl",0,1.99]]},
  {nom:"Cloruro de hidrógeno",f:"HCl",txt:"Disuelto en agua es el ácido clorhídrico, el mismo que hay en tu estómago.",z:[["Cl"],["H",0,1.27]]},
  {nom:"Fluoruro de hidrógeno",f:"HF",txt:"Disuelto en agua forma un ácido que puede grabar el vidrio.",z:[["F"],["H",0,.92]]},
  {nom:"Sulfuro de hidrógeno",f:"H2S",txt:"Huele a huevo podrido y es tóxico.",z:[["S"],["H",0,1.34],["H",0,1.34,1,92.1]]},
- {nom:"Dióxido de azufre",f:"SO2",txt:"Lo sueltan los volcanes y es una causa de la lluvia ácida. Sus dos enlaces son iguales: un punto medio entre simple y doble.",z:[["S"],["O",0,1.43,0,0,0,0,2],["O",0,1.43,1,119.5,0,0,2]]},
+ {nom:"Dióxido de azufre",f:"SO2",txt:"Lo sueltan los volcanes y es una causa de la lluvia ácida. Sus dos enlaces son iguales: un punto medio entre simple y doble.",z:[["S"],["O",0,1.43,0,0,0,0,1.5],["O",0,1.43,1,119.5,0,0,1.5]],libres:[2,5,5]},
  {nom:"Etano",f:"C2H6",txt:"Es un gas que acompaña al metano en el gas natural.",z:[["C"],["C",0,1.53],["H",0,1.09,1,111],["H",0,1.09,1,111,2,120],["H",0,1.09,1,111,2,-120],...CH3(1,0,2)]},
  {nom:"Propano",f:"C3H8",txt:"Es uno de los gases principales de los tanques y cilindros de gas LP.",z:[["C"],["C",0,1.53],["C",0,1.53,1,112],["H",0,1.09,1,109.5,2,121],["H",0,1.09,1,109.5,2,-121],...CH3(1,0,2),...CH3(2,0,1)]},
  {nom:"Alcohol etílico",f:"C2H6O",txt:"Es el etanol, el alcohol de muchos desinfectantes. Los mismos átomos en otro orden forman otra sustancia.",z:[["C"],["C",0,1.52],["O",0,1.43,1,108],["H",2,.96,0,108,1,180],["H",0,1.09,1,110,2,120],["H",0,1.09,1,110,2,-120],...CH3(1,0,2)]},
@@ -1168,14 +1168,15 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
       /* más de dos iones (Al₂O₃): positivos y negativos alternados en zigzag.
          Simplificación didáctica: el compuesto real es un cristal, no una molécula suelta */
       const [ca,an,q]=mol.ion,cat=ats.filter(a=>a.x.sim===ca),ani=ats.filter(a=>a.x.sim===an),D=2.7;
-      const carga=n=>["","","²","³"][n]??n,lugar=new Map(ats.map((a,i)=>[a,i]));
+      const carga=n=>["","","²","³"][n]??n,indice=new Map(ats.map((a,i)=>[a,i]));
       /* cada positivo da q electrones y se reparten entre los negativos hasta completar el cupo de cada uno */
-      const cupo=Math.ceil(cat.length*q/ani.length),recibe=ani.map(()=>0),base=val(ani[0].x);
+      /* balance de cargas: positivos × q = negativos × cupo. En Al₂O₃: 2 Al³⁺ (+6) y 3 O²⁻ (−6) */
+      const cupo=cat.length*q/ani.length,recibe=ani.map(()=>0),base=val(ani[0].x);
       for(const a of cat){
         const suyos=els.filter(e=>e.a===a);
         /* si da más electrones que los de su última capa (Fe³⁺), los otros salen de la capa de adentro */
         for(let j=suyos.length;j<q;j++){const e={a,j,p:a.p.clone(),en:0,sl:0,de:1,b:-1};suyos.push(e);els.push(e);}
-        for(const e of suyos.slice(0,q)){const n=recibe.findIndex(r=>r<cupo);e.en=lugar.get(ani[n]);e.sl=base+recibe[n]++;}
+        for(const e of suyos.slice(0,q)){const n=recibe.findIndex(r=>r<cupo);e.en=indice.get(ani[n]);e.sl=base+recibe[n]++;}
       }
       els.forEach(e=>{const n=ani.indexOf(ats[e.en]);if(n>=0)e.de=base+recibe[n];});
       const fila=(l,y,r,t)=>l.forEach((a,i)=>{a.meta.set((i-(l.length-1)/2)*D,y,0);a.rr=r;a.txt=a.x.sim+t(i);});
@@ -1220,13 +1221,17 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
     for(const o of cris){o.s=suave((reloj-crT-o.d*.32)/.5);M.compose(v.copy(o.p).multiplyScalar(1.5-.5*o.s),recto,s.setScalar(Math.max(.0001,(o.c===ats.find(a=>a.x.sim===mol.ion[0])?.5:.74)*o.s)));balls.setMatrixAt(nb,M);balls.setColorAt(nb++,o.c.col);}
     balls.count=nb;balls.instanceMatrix.needsUpdate=true;balls.instanceColor.needsUpdate=true;
     let np=0;
-    for(const b of enl)for(let k=0;k<b.o;k++){
-      lado(b,b.o,k,pe);w1.copy(ats[b.a].p).add(ats[b.b].p).multiplyScalar(.5).add(pe);
-      M.compose(w1,q0.setFromUnitVectors(arriba,eje),s.set(b.o>1?.075:.11,Math.max(.001,ats[b.a].p.distanceTo(ats[b.b].p)*u),b.o>1?.075:.11));palos.setMatrixAt(np++,M);}
+    for(const b of enl){const rayas=Math.ceil(b.o),gr=b.o>1?.075:.11;for(let k=0;k<rayas;k++){
+      const A=ats[b.a],B=ats[b.b],L=A.p.distanceTo(B.p);lado(b,rayas,k,pe);q0.setFromUnitVectors(arriba,eje);
+      if(k<Math.floor(b.o)){w1.copy(A.p).add(B.p).multiplyScalar(.5).add(pe);M.compose(w1,q0,s.set(gr,Math.max(.001,L*u),gr));palos.setMatrixAt(np++,M);continue;}
+      /* medio enlace (O₃, SO₂): línea punteada en la parte que se ve entre los dos átomos */
+      const libre=Math.max(0,L-A.r-B.r);
+      for(let t=0;t<3;t++){w1.copy(A.p).addScaledVector(eje,A.r+libre*(.1+.4*t)).add(pe);M.compose(w1,q0,s.set(gr,Math.max(.001,libre*.22*u),gr));palos.setMatrixAt(np++,M);}
+    }}
     palos.count=np;palos.instanceMatrix.needsUpdate=true;
     const ve=mFase===2?1-suave((reloj-crT)/.5):1;
     els.forEach((e,i)=>{
-      if(e.b>=0&&enl[e.b]){const b=enl[e.b],k=e.sl>>1,m=e.sl%2;lado(b,b.o,k,pe);const A=ats[b.a],B=ats[b.b],L=A.p.distanceTo(B.p),h=A.r+(L-A.r-B.r)*(.5+.42*Math.sin(ang*1.9+m*Math.PI+k*.8)),g=ang*3+m*Math.PI;
+      if(e.b>=0&&enl[e.b]){const b=enl[e.b],k=e.sl>>1,m=e.sl%2;lado(b,Math.ceil(b.o),k,pe);const A=ats[b.a],B=ats[b.b],L=A.p.distanceTo(B.p),h=A.r+(L-A.r-B.r)*(.5+.42*Math.sin(ang*1.9+m*Math.PI+k*.8)),g=ang*3+m*Math.PI;
         w1.crossVectors(eje,pe.lengthSq()>1e-6?cc.copy(pe).normalize():cc.set(0,0,1)).normalize();v.crossVectors(eje,w1).normalize();
         cc.copy(B.p).addScaledVector(eje,-(L-0)).addScaledVector(eje,h).add(pe).addScaledVector(w1,Math.cos(g)*.17).addScaledVector(v,Math.sin(g)*.17);
       }else{const a=ats[e.en],g=ang*1.1+e.sl/Math.max(1,e.de)*Math.PI*2,ro=a.r*a.s+.24;
