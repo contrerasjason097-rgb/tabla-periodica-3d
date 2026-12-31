@@ -54,6 +54,9 @@ sup{font-size:.68em;line-height:0;vertical-align:.5em}
 .aclara{font-size:13px;color:var(--claro2);max-width:56ch}
 .aviso{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:40px;color:var(--claro2)}
 .aviso[hidden]{display:none}
+.escena canvas.plano{cursor:default;background:radial-gradient(circle at 50% 45%,#123140,#07131b 75%)}
+.sin3d #plano,.sin3d #centrar,.sin3d .solo3d{display:none}
+.planoNota{font-size:13px;line-height:1.35;color:var(--claro2);max-width:56ch}
 
 /* ---------- lado de la tabla ---------- */
 .lado{padding:20px 24px 28px;min-width:0;display:flex;flex-direction:column;gap:14px;max-width:1240px;width:100%;margin:0 auto}
@@ -240,6 +243,7 @@ dd{font-weight:650;font-size:18px;line-height:1.25;font-variant-numeric:tabular-
       <button class="bt" id="sig" aria-label="Elemento siguiente">→</button>
     </div>
     <div class="pie">
+      <p class="planoNota" id="planoNota" role="status" hidden></p>
       <ul class="particulas" id="particulas" data-modo="atomo"></ul>
       <div class="controles" data-modo="atomo">
         <button class="bt" id="pausa">Pausar</button>
@@ -318,6 +322,10 @@ dd{font-weight:650;font-size:18px;line-height:1.25;font-variant-numeric:tabular-
 </div>
 
 <script>
+/* funciones que les faltan a los navegadores de celulares viejos */
+if(![].at)Object.defineProperty(Array.prototype,"at",{value(i){return this[i<0?this.length+i:i];},writable:true,configurable:true});
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...n){this.textContent="";this.append(...n);};
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
 /* ===== DATOS: símbolo | nombre | masa atómica | dato ===== */
 const DATOS = `
 H|Hidrógeno|1.008|Es el elemento más abundante del universo y el combustible de las estrellas.
@@ -644,7 +652,7 @@ function ponerDireccion(){
     b.innerHTML=`${nom[0]}<sub>${nom.slice(1)}</sub><i aria-hidden="true">${["","↑","↑↓"][c]}</i>`;b.setAttribute("aria-label",`Orbital ${nom}, ${c?plural(c,"electrón","electrones"):"vacío"}`);
     b.setAttribute("aria-pressed",i===oDir);
     b.onclick=()=>{oDir=i;bs.forEach((x,j)=>x.setAttribute("aria-pressed",j===i));dibujar();};return b;});
-  const c=document.createElement("button");c.className="bt";c.textContent="Ver por dentro";c.setAttribute("aria-pressed",oCorte);
+  const c=document.createElement("button");c.className="bt solo3d";c.textContent="Ver por dentro";c.setAttribute("aria-pressed",oCorte);
   c.onclick=()=>{oCorte=!oCorte;c.setAttribute("aria-pressed",oCorte);dibujar();};
   $("oDir").replaceChildren(c,...(fs.length>1?bs:[]));
   $("oTexto").textContent=textoOrbital();dibujar();
@@ -731,6 +739,30 @@ function textoMezcla(c){
 }
 MOL.forEach(m=>{const b=document.createElement("button");b.className="bt";b.innerHTML=m.nom;b.onclick=()=>{contarUso("m",m.f);usarReceta(m);};$("uRecetas").append(b);});
 $("busca").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&modo==="unir"&&!$("nohay").textContent&&ev.target.value.trim()){agregar(actual.z);ev.target.value="";}});
+
+/* ===== DATOS QUE COMPARTEN EL ÁTOMO 3D Y EL PLANO ===== */
+const ANG=[["1."],["z","x","y"],["3.*z*z-1.","x*z","y*z","x*y","x*x-y*y"],
+  ["z*(5.*z*z-3.)","x*(5.*z*z-1.)","y*(5.*z*z-1.)","x*y*z","z*(x*x-y*y)","x*(x*x-3.*y*y)","y*(3.*x*x-y*y)"]];
+const angJS=ANG.map(l=>l.map(f=>new Function("x","y","z","return "+f)));
+/* orbital n, l, m del hidrógeno: su onda y NP puntos repartidos con la probabilidad real */
+function nubeOrbital(n,l,m,NP){
+  /* polinomio de Laguerre asociado */
+  const K=n-l-1,al=2*l+1,co=new Array(7).fill(0),comb=(a,b)=>{let r=1;for(let i=1;i<=b;i++)r*=(a-b+i)/i;return r;};let fa=1;
+  for(let i=0;i<=K;i++){if(i)fa*=i;co[i]=(i%2?-1:1)*comb(K+al,K-i)/fa;}
+  const rad=q=>{let s=0;for(let i=6;i>=0;i--)s=s*q+co[i];return s*Math.pow(q,l)*Math.exp(-q/2);};
+  /* reparte los puntos con la probabilidad real de encontrar ahí al electrón */
+  const Q=2+n*13,NT=3000,ac=new Float64Array(NT+1);for(let i=1;i<=NT;i++){const q=(i-.5)/NT*Q;ac[i]=ac[i-1]+(q*rad(q))**2;}
+  const enQ=u=>{u*=ac[NT];let a=0,b=NT;while(b-a>1){const c=(a+b)>>1;ac[c]<u?a=c:b=c;}return (a+(u-ac[a])/(ac[b]-ac[a]||1))/NT*Q;};
+  const f=angJS[l][m],dir=()=>{const z=Math.random()*2-1,a=Math.random()*6.2832,s=Math.sqrt(1-z*z);return[s*Math.cos(a),s*Math.sin(a),z];};
+  let mx=0;for(let i=0;i<3000;i++)mx=Math.max(mx,f(...dir())**2);mx*=1.05;
+  const k=enQ(.997)/4.1,val=[],opP=new Float32Array(NP*3),opS=new Float32Array(NP);
+  for(let i=0;i<NP;i++){let d,y;do{d=dir();y=f(...d);}while(y*y<Math.random()*mx);
+    const q=enQ(Math.random()*.997),w=rad(q)*y,r=q/k;opP[i*3]=d[1]*r;opP[i*3+1]=d[2]*r;opP[i*3+2]=d[0]*r;opS[i]=Math.sign(w);val.push(Math.abs(w));}
+  val.sort((a,b)=>a-b);const nor=val[Math.floor(NP*.9)];
+  return{co,nor,k,iso:val[Math.floor(NP*.1)]/nor,P:opP,S:opS};
+}
+const CPK={H:0xc3d0d8,C:0x3d474e,N:0x2f5bff,O:0xf0281a,F:0x8be04e,Na:0x9a58f0,Mg:0x4fc06a,S:0xf5c81e,Cl:0x2fc84a,K:0x7d3fd6,Ca:0x5fd08a,Li:0xc06af5,Al:0x8c98a6,Br:0x9a3b22,Fe:0xb8783a};
+const COV={H:.31,C:.76,N:.71,O:.66,F:.57,Na:1.66,Mg:1.41,S:1.05,Cl:1.02,K:2.03,Ca:1.76,Li:1.28,Al:1.21,Br:1.20,Fe:1.32};
 
 /* ===== VOZ ===== */
 const hayVoz="speechSynthesis" in window;
@@ -839,25 +871,202 @@ addEventListener("keydown",ev=>{
 elegir((deHash()||E[5]).z,true);
 </script>
 
+<script>
+/* ===== ÁTOMO PLANO: respaldo cuando el equipo no puede con el 3D ===== */
+/* une lo que esté abierto en la página con quien lo dibuja (3D o plano) */
+function conectar(a){atomo=a;a.mostrar(actual);if(modo!=="atomo"){a.modo(modo);if(modo==="orbitales")dibujar();else a.mezclar(mezcla,molecula);}}
+const AVISOS={carga:"El 3D está tardando en cargar. Mientras tanto, este es el átomo en plano.",red:"No se pudo cargar el 3D, por eso ves el átomo en plano. Revisa tu internet y vuelve a cargar la página.",
+  equipo:"Este equipo no puede mostrar el 3D, por eso ves el átomo en plano.",lento:"El 3D iba muy lento en este equipo, por eso ves el átomo en plano."};
+const {ponerPlano,quitarPlano}=(()=>{
+  const caja=$("escena"),TAU=Math.PI*2,ritmo=matchMedia("(prefers-reduced-motion:reduce)").matches?.5:1;
+  const AZUL="#39b4ff",AMAR="#ffb53a",textoOrb=document.querySelector("[data-modo=orbitales] .aclara"),textoAntes=textoOrb.textContent;
+  let lz=null,x,ro,pide=0,w=1,h=1,pr=1,cx=0,cy=0,rad=1,vista="atomo",gira=true,letras=true,ang=0,reloj=0,ant=0;
+  let e=null,nucleo=null,oClave="",nube=null,ats=[],enl=[],mol=null,unida=false,mT=0,mRad=3,mVer=3;
+
+  /* bolitas con luz, dibujadas una sola vez */
+  const lienzo=n=>{const c=document.createElement("canvas");c.width=c.height=n;return c;};
+  const bola=(claro,medio,oscuro)=>{const c=lienzo(64),g=c.getContext("2d"),r=g.createRadialGradient(24,20,2,32,32,31);r.addColorStop(0,claro);r.addColorStop(.45,medio);r.addColorStop(1,oscuro);g.fillStyle=r;g.beginPath();g.arc(32,32,31,0,TAU);g.fill();return c;};
+  const chispa=color=>{const c=lienzo(64),g=c.getContext("2d"),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,"#fff");r.addColorStop(.22,color);r.addColorStop(.34,color+"66");r.addColorStop(1,color+"00");g.fillStyle=r;g.fillRect(0,0,64,64);return c;};
+  const PROTON=bola("#ff9a80","#f2351c","#7d1206"),NEUTRON=bola("#d3e0e8","#7f9db2","#34475a"),EAZUL=chispa(AZUL),EAMAR=chispa(AMAR);
+  const punto=(img,px,py,r)=>x.drawImage(img,px-r,py-r,r*2,r*2);
+
+  function medir(){
+    w=caja.clientWidth;h=caja.clientHeight;if(!w||!h)return;
+    pr=Math.min(devicePixelRatio||1,1.5);lz.width=w*pr;lz.height=h*pr;
+    const pie=document.querySelector(".pie").offsetHeight+20,cima=document.querySelector(".modos").offsetHeight?(w<700||h<520?84:44):0;
+    const alto=Math.max(h*.35,h-pie-cima);cx=w/2;cy=cima+alto/2;rad=Math.min(alto/2*.96,w/2*.94);nucleo=null;
+  }
+  const R=n=>1.95+n*.78;
+  function hacerNucleo(){
+    const esc=rad/(R(e.capas.length-1)+.5),r=Math.min(.42,1.2/Math.cbrt(e.A/.68)),tam=Math.ceil((1.7+r)*2*esc*pr),c=lienzo(tam),g=c.getContext("2d"),b=[];
+    /* protones y neutrones mezclados, siempre igual para el mismo elemento */
+    const tipo=Array.from({length:e.A},(_,i)=>i<e.z);let sem=e.z*7919+1;
+    for(let i=e.A-1;i>0;i--){sem=(sem*16807)%2147483647;const j=sem%(i+1);[tipo[i],tipo[j]]=[tipo[j],tipo[i]];}
+    const grande=e.A<2?0:Math.max(r*1.15,r*Math.cbrt(e.A/.68)*.86);
+    for(let i=0;i<e.A;i++){const z=1-2*(i+.5)/e.A,a=i*2.39996,s=Math.sqrt(1-z*z),d=grande*(e.A<9?.8:Math.cbrt(((i*7)%e.A+.5)/e.A));b.push([Math.cos(a)*s*d,Math.sin(a)*s*d,z*d,tipo[i]]);}
+    b.sort((p,q)=>p[2]-q[2]);const k=esc*pr;
+    for(const [bx,by,,p] of b)g.drawImage(p?PROTON:NEUTRON,tam/2+(bx-r)*k,tam/2+(by-r)*k,r*2*k,r*2*k);
+    nucleo={c,esc,lado:tam/pr};
+  }
+  function pintarAtomo(){
+    if(!nucleo)hacerNucleo();
+    const esc=nucleo.esc,N=e.capas.length,te=Math.max(3,esc*(.105+.012*N))*2.9;
+    e.capas.forEach((cant,n)=>{
+      const ult=n===N-1,r=R(n)*esc,vel=1.15/Math.pow(n+1,.75)*(n%2?-1:1),paso=TAU/cant,cola=Math.min(paso*.5,.5)*Math.sign(vel);
+      x.strokeStyle=ult?AMAR:AZUL;x.lineWidth=1.2;x.globalAlpha=.4;x.beginPath();x.arc(cx,cy,r,0,TAU);x.stroke();
+      x.lineWidth=2.6;x.globalAlpha=.55;x.beginPath();
+      for(let i=0;i<cant;i++){const a=ang*vel+i*paso;x.moveTo(cx+Math.cos(a-cola)*r,cy+Math.sin(a-cola)*r);x.arc(cx,cy,r,a-cola,a,cola<0);}
+      x.stroke();x.globalAlpha=1;
+      for(let i=0;i<cant;i++){const a=ang*vel+i*paso;punto(ult?EAMAR:EAZUL,cx+Math.cos(a)*r,cy+Math.sin(a)*r,te);}
+    });
+    const l=nucleo.lado*(1+.012*Math.sin(ang*2.2));x.drawImage(nucleo.c,cx-l/2,cy-l/2,l,l);
+    if(letras){x.font="700 12px Archivo,'Segoe UI',sans-serif";x.textAlign="center";x.textBaseline="middle";
+      e.capas.forEach((cant,n)=>{const a=-Math.PI/2-.6+n*2.4,px=cx+Math.cos(a)*R(n)*esc,py=cy+Math.sin(a)*R(n)*esc,t="KLMNOPQ"[n]+"  "+cant,an=x.measureText(t).width+14;
+        x.fillStyle=n===N-1?"#ffd166":"#cfe6ee";x.beginPath();x.moveTo(px-an/2+9,py-9);x.arc(px+an/2-9,py,9,-Math.PI/2,Math.PI/2);x.arc(px-an/2+9,py,9,Math.PI/2,Math.PI*1.5);x.fill();
+        x.fillStyle="#0d1f29";x.fillText(t,px,py+.5);});}
+  }
+  /* gira un punto y lo pasa a la pantalla */
+  function girar(a,b,p,k){const c=Math.cos(a),s=Math.sin(a),X=p[0]*c+p[2]*s,Z=p[2]*c-p[0]*s,C=Math.cos(b),S=Math.sin(b);return[cx+X*k,cy-(p[1]*C-Z*S)*k,Z*C+p[1]*S];}
+  function pintarOrbital(){
+    if(!nube)return;
+    const k=rad/4.3,a=ang*.3,b=.3,ver=Math.min(1,reloj-nube.t);
+    x.strokeStyle="#5f7f8e";x.lineWidth=1;x.fillStyle="#a4bac4";x.font="700 15px Archivo,'Segoe UI',sans-serif";x.textAlign="center";x.textBaseline="middle";
+    for(const [n,q] of [["x",[0,0,4]],["y",[4,0,0]],["z",[0,4,0]]]){const p=girar(a,b,q,k),o=girar(a,b,q.map(v=>-v),k);x.beginPath();x.moveTo(o[0],o[1]);x.lineTo(p[0],p[1]);x.stroke();x.fillText(n,cx+(p[0]-cx)*1.08,cy+(p[1]-cy)*1.08);}
+    const {P,S}=nube,n=S.length,c=Math.cos(a)*k,s=Math.sin(a)*k,C=Math.cos(b),D=Math.sin(b),t=rad>170?2.4:2;
+    x.globalAlpha=.62*ver;
+    for(const signo of [1,-1]){x.fillStyle=signo>0?"#49b8ff":"#ff8a3d";
+      for(let i=0;i<n;i++)if(S[i]===signo){const X=P[i*3],Y=P[i*3+1],Z=P[i*3+2];x.fillRect(cx+X*c+Z*s,cy-Y*C*k+(Z*c-X*s)*D,t,t);}}
+    x.globalAlpha=1;
+  }
+
+  /* moléculas: las mismas distancias y ángulos reales del 3D */
+  const men=(a,b)=>a.map((v,i)=>v-b[i]),mas=(a,b,k)=>a.map((v,i)=>v+b[i]*k),cruz=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],uni=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l);};
+  function lugares(m){
+    const p=[];
+    for(const [,a,r,b,an=0,c,g=0] of m.z){
+      if(!p.length){p.push([0,0,0]);continue;}
+      if(p.length===1){p.push([r,0,0]);continue;}
+      const bc=uni(men(p[a],p[b])),no=g?uni(cruz(men(p[b],p[c]),bc)):[0,0,1],mm=cruz(no,bc),A=an*Math.PI/180,G=g*Math.PI/180;
+      p.push(mas(mas(mas(p[a],bc,-r*Math.cos(A)),mm,r*Math.sin(A)*Math.cos(G)),no,r*Math.sin(A)*Math.sin(G)));
+    }
+    const cen=[0,1,2].map(i=>(Math.min(...p.map(q=>q[i]))+Math.max(...p.map(q=>q[i])))/2),q=p.map(v=>men(v,cen).map(n=>n*1.7));
+    if(m.z.length===3&&m.z[2][4]<179){const g=-(90-m.z[2][4]/2)*Math.PI/180,C=Math.cos(g),S=Math.sin(g);return q.map(([X,Y,Z])=>[X*C-Y*S,X*S+Y*C,Z]);}
+    return q;
+  }
+  const val=q=>q.z===2?2:q.capas.at(-1),tono=q=>CPK[q.sim]===undefined?getComputedStyle(document.documentElement).getPropertyValue("--"+q.tipo).trim():"#"+CPK[q.sim].toString(16).padStart(6,"0");
+  function mezclar(lista,m){
+    const quedan=[...ats];
+    ats=lista.map((z,i)=>{const j=quedan.findIndex(a=>a.x.z===z);if(j>=0)return quedan.splice(j,1)[0];
+      const q=E[z-1];return{x:q,r0:.3+.45*Math.min(1.7,COV[q.sim]||1.4),r:0,col:tono(q),p:[Math.cos(i*2.4)*5,3+Math.sin(i*2.4)*3,0]};});
+    mol=m;unida=false;enl=[];mT=reloj;
+    const n=ats.length,mr=Math.max(.6,...ats.map(a=>a.r0))+.45,R0=n<2?0:Math.max(mr*1.12,mr*1.1/Math.sin(Math.PI/n));
+    ats.forEach((a,i)=>{const g=Math.PI/2*(n===2?2:1)-i/n*TAU;a.meta=[Math.cos(g)*R0,Math.sin(g)*R0,0];a.rm=a.r0;a.txt=a.x.sim;a.el=val(a.x);});
+    mRad=Math.max(2.2,R0+mr+.1);
+  }
+  function unir(){
+    unida=true;
+    if(mol.ion){
+      const [ca,an,q]=mol.ion,cat=ats.filter(a=>a.x.sim===ca),ani=ats.filter(a=>a.x.sim===an),rec=cat.length*q/ani.length,carga=n=>["","","²","³"][n]??n,solo=ats.length===2;
+      const fila=(l,y,r,t,el)=>l.forEach((a,i)=>{a.meta=solo?[y>0?-1.35:1.35,0,0]:[(i-(l.length-1)/2)*2.7,y,0];a.rm=r;a.txt=a.x.sim+t;a.el=el;});
+      /* el positivo se queda sin los electrones de su última capa y el negativo completa la suya */
+      const base=val(ani[0].x);fila(cat,.62,.62,carga(q)+"⁺",0);fila(ani,-.62,.88,carga(rec)+"⁻",base+rec);
+      mRad=solo?3.1:(Math.max(cat.length,ani.length)-1)/2*2.7+1.4;
+    }else{
+      const p=lugares(mol),libres=[...ats];
+      ats=mol.z.map(([s])=>libres.splice(libres.findIndex(a=>a.x.sim===s),1)[0]);
+      mol.z.forEach((t,i)=>{if(i)enl.push([i,t[1],t[7]||1]);});
+      ats.forEach((a,i)=>{a.meta=p[i];a.el=mol.libres?mol.libres[i]:val(a.x)-enl.reduce((s,b)=>s+(b[0]===i||b[1]===i?b[2]:0),0);});
+      mRad=Math.max(2,...ats.map(a=>Math.hypot(...a.meta)+a.r0+.35));
+    }
+  }
+  function pintarMezcla(dt){
+    if(mol&&!unida&&reloj-mT>1.3)unir();
+    const f=1-Math.exp(-dt*5.5),k=rad/(mVer+=(mRad-mVer)*f),ya=unida?Math.min(1,(reloj-mT-1.3)/.9):0,te=Math.max(4,.085*k*2.9);
+    for(const a of ats){a.p=mas(a.p,men(a.meta,a.p),f);a.r+=(a.rm-a.r)*f;a.v=girar(.42*Math.sin(ang*.45),.1*Math.sin(ang*.31),a.p,k);}
+    x.lineCap="round";
+    enl.forEach(([i,j,o])=>{const A=ats[i].v,B=ats[j].v,dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=Math.ceil(o);
+      for(let r=0;r<n;r++){const d=(r-(n-1)/2)*.27*k,ox=-dy/l*d,oy=dx/l*d;x.globalAlpha=ya;x.strokeStyle="#aec3cd";x.lineWidth=(o>1?.15:.22)*k;x.setLineDash(r<Math.floor(o)?[]:[.02*k,.27*k]);
+        x.beginPath();x.moveTo(A[0]+ox,A[1]+oy);x.lineTo(B[0]+ox,B[1]+oy);x.stroke();}});
+    x.setLineDash([]);x.globalAlpha=1;x.textAlign="center";x.textBaseline="middle";
+    for(const a of [...ats].sort((p,q)=>p.v[2]-q.v[2])){
+      const [X,Y]=a.v,r=Math.max(1,a.r*k),g=x.createRadialGradient(X-r*.35,Y-r*.4,r*.05,X,Y,r);
+      x.fillStyle=a.col;x.beginPath();x.arc(X,Y,r,0,TAU);x.fill();g.addColorStop(0,"#ffffffa0");g.addColorStop(.35,"#ffffff18");g.addColorStop(.6,"#00000000");g.addColorStop(1,"#00000080");x.fillStyle=g;x.fill();
+      x.fillStyle=a.x.sim==="H"||CPK[a.x.sim]===undefined||a.x.sim==="S"||a.x.sim==="F"||a.x.sim==="Al"?"#10242e":"#fff";x.font=`700 ${Math.round(r*(a.txt.length>2?.62:.78))}px Archivo,'Segoe UI',sans-serif`;x.fillText(a.txt,X,Y);
+    }
+    ats.forEach((a,i)=>{for(let j=0;j<a.el;j++){const g=ang*1.1*(i%2?-1:1)+j/a.el*TAU,r=(a.r+.24)*k;punto(EAMAR,a.v[0]+Math.cos(g)*r,a.v[1]+Math.sin(g)*r,te);}});
+    if(ya)enl.forEach(([i,j,o])=>{const A=ats[i],B=ats[j],dx=B.v[0]-A.v[0],dy=B.v[1]-A.v[1],l=Math.hypot(dx,dy)||1,m=(A.r*k+(l-B.r*k))/2/l,n=o*2,q=Math.ceil(o);
+      /* cada enlace: un par de electrones que va y viene entre los dos átomos */
+      for(let s=0;s<n;s++){const fila=s>>1,d=(fila-(q-1)/2)*.27*k,va=(s%2?1:-1)*.1*k*Math.cos(ang*1.9+fila),la=(s%2?1:-1)*.09*k;
+        punto(EAMAR,A.v[0]+dx*m+dx/l*va-dy/l*(d+la),A.v[1]+dy*m+dy/l*va+dx/l*(d+la),te);}});
+  }
+
+  function cuadro(t){
+    pide=requestAnimationFrame(cuadro);
+    if(t-ant<30)return;
+    const dt=Math.min(.1,Math.max(0,(t-ant)/1000));ant=t;reloj+=dt;if(gira)ang+=dt*ritmo;
+    x.setTransform(pr,0,0,pr,0,0);x.clearRect(0,0,w,h);
+    if(vista==="atomo")pintarAtomo();else if(vista==="orbitales")pintarOrbital();else pintarMezcla(dt);
+  }
+  const dibujo={mostrar(q){e=q;nucleo=null;},modo(m){vista=m;},mezclar,
+    orbital(n,l,m){const c=n+"-"+l+"-"+m;if(c===oClave)return;oClave=c;const d=nubeOrbital(n,l,m,2600);nube={P:d.P,S:d.S,t:reloj};}};
+  return{
+    ponerPlano(motivo){
+      const nota=$("planoNota");nota.textContent=AVISOS[motivo]||"";nota.hidden=!nota.textContent;$("aviso").hidden=true;
+      if(!lz){
+        lz=document.createElement("canvas");lz.className="plano";x=lz.getContext("2d");caja.prepend(lz);caja.classList.add("sin3d");
+        textoOrb.textContent="Cada punto es un lugar donde podría estar el electrón: donde hay más puntos, es más probable encontrarlo. Azul y naranja son los dos signos de la onda. Las formas son las del átomo de hidrógeno y cada una se agranda para verla bien.";
+        ro=new ResizeObserver(medir);ro.observe(caja);ro.observe(document.querySelector(".pie"));medir();
+        conectar(dibujo);pide=requestAnimationFrame(cuadro);
+      }
+      gira=$("pausa").textContent!=="Girar";letras=$("etiq").getAttribute("aria-pressed")==="true";
+      $("pausa").onclick=()=>{gira=!gira;$("pausa").textContent=gira?"Pausar":"Girar";};
+      $("etiq").onclick=()=>{letras=!letras;$("etiq").setAttribute("aria-pressed",letras);};
+    },
+    quitarPlano(){
+      $("planoNota").hidden=$("aviso").hidden=true;if(!lz)return;
+      cancelAnimationFrame(pide);ro.disconnect();lz.remove();lz=null;caja.classList.remove("sin3d");textoOrb.textContent=textoAntes;
+    }};
+})();
+/* navegador antiguo que ni siquiera entiende el código del 3D, o internet muy lento */
+addEventListener("load",()=>{if(!window.modulo3D)ponerPlano("equipo");});
+setTimeout(()=>{if(!atomo)ponerPlano("carga");},6000);
+</script>
+
 <script type="module">
 /* ===== ÁTOMO EN 3D ===== */
 const $=id=>document.getElementById(id);
-try{
-  const THREE=await import("three");
-  const {OrbitControls}=await import("three/addons/controls/OrbitControls.js");
-  const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass}]=await Promise.all(
-    ["EffectComposer","RenderPass","UnrealBloomPass","OutputPass"].map(n=>import(`three/addons/postprocessing/${n}.js`)));
-  iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,OutputPass});
-  $("aviso").hidden=true;
-}catch(err){
-  console.warn("Sin 3D:",err.message);
-  $("aviso").textContent="No se pudo mostrar el átomo en 3D. Revisa tu conexión a internet y vuelve a cargar la página. La tabla y los datos sí funcionan.";
+window.modulo3D=true;
+const PIEZAS=["controls/OrbitControls","postprocessing/EffectComposer","postprocessing/RenderPass","postprocessing/UnrealBloomPass","postprocessing/OutputPass"];
+const traer=async(base,ruta)=>{const THREE=await import(base),m=await Promise.all(PIEZAS.map(p=>import(ruta(p))));return[THREE,m[0].OrbitControls,Object.assign({},...m.slice(1))];};
+let piezas=null,quitar3D=()=>{},caidas=0;
+/* arranca el 3D; si algo falla, deja el átomo plano */
+function arrancar(minimo){
+  try{iniciar(...piezas,minimo);$("aviso").hidden=true;}
+  catch(err){console.warn("Sin 3D:",err.message);document.querySelectorAll(".escena canvas:not(.plano)").forEach(c=>c.remove());ponerPlano("equipo");}
 }
+try{
+  piezas=await traer("three",p=>`three/addons/${p}.js`)
+    /* navegadores sin "importmap" (iPhone con iOS 15 o anterior): las mismas piezas con dirección completa */
+    .catch(()=>traer("https://cdn.jsdelivr.net/npm/three@0.170.0/+esm",p=>`https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/${p}.js/+esm`));
+}catch(err){console.warn("Sin 3D:",err.message);ponerPlano("red");}
+if(piezas)arrancar(0);
 
-function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,OutputPass}){
+function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,OutputPass},minimo){
   const caja=$("escena");
+  /* Calidad: cada equipo se queda en el nivel que aguanta. El 4 es el ligero, para celulares con poca fuerza */
+  const NIVELES=[[2,true],[1.5,true],[1,true],[1,false],[.75,false]],TOPE=devicePixelRatio>1?0:2,LIGERO=4;
+  let nivel=TOPE,puedeSubir=false,subio=false,desde=0,malas=0,cuadros=0,suma=0,previa=0,fijo=false;
+  /* un celular con poca memoria empieza más abajo y sube si va fluido */
+  const mem=navigator.deviceMemory;
+  if(mem<=4&&matchMedia("(pointer:coarse)").matches){nivel=Math.max(TOPE,mem<=2?3:1);puedeSubir=nivel>TOPE;}
+  /* lo que funcionó en la visita anterior, durante 14 días */
+  try{const [n,t]=JSON.parse(localStorage.getItem("calidad"));if(n>=TOPE&&n<=LIGERO&&Date.now()-t<12096e5){nivel=n;puedeSubir=false;}}catch{}
+  if(minimo){nivel=Math.max(nivel,minimo);puedeSubir=false;}
+  let guardado=nivel;
+  const guardar=()=>{if(vista!=="atomo"||minimo||nivel===guardado)return;guardado=nivel;try{localStorage.setItem("calidad",JSON.stringify([nivel,Date.now()]));}catch{}};
   const ren=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
   ren.setPixelRatio(Math.min(devicePixelRatio,2));
+  ren.debug.onShaderError=(gl,p)=>{if(gl.isContextLost())return;console.warn("Sin 3D: la tarjeta no pudo con un efecto.",gl.getProgramInfoLog(p));setTimeout(()=>apagar("equipo"));};
   ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.1;
   caja.prepend(ren.domElement);
   const esc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.1,200);
@@ -885,7 +1094,7 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
       return mix(mix(mix(az(i),az(i+vec3(1,0,0)),f.x),mix(az(i+vec3(0,1,0)),az(i+vec3(1,1,0)),f.x),f.y),
                  mix(mix(az(i+vec3(0,0,1)),az(i+vec3(1,0,1)),f.x),mix(az(i+vec3(0,1,1)),az(i+vec3(1,1,1)),f.x),f.y),f.z);}
     float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*ru(p);p=p*2.03+7.1;a*=.5;}return s;}`;
-  const fondoCubo=new THREE.WebGLCubeRenderTarget(512,{type:THREE.HalfFloatType,generateMipmaps:false});
+  const fondoCubo=new THREE.WebGLCubeRenderTarget(nivel>2?256:512,{type:THREE.HalfFloatType,generateMipmaps:false});
   {
     const s0=new THREE.Scene(),g0=new THREE.SphereGeometry(10,32,24);
     const m0=new THREE.ShaderMaterial({side:THREE.BackSide,vertexShader:"varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -1027,16 +1236,18 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
   const flor=new UnrealBloomPass(new THREE.Vector2(4,4),.34,.4,.85);
   comp.addPass(new RenderPass(esc,cam));comp.addPass(flor);comp.addPass(new OutputPass());
   /* Baja la calidad sola si el equipo no alcanza a ir fluido */
-  const NIVELES=[[2,true],[1.5,true],[1,true],[1,false]];let nivel=devicePixelRatio>1?0:2,cuadros=0,suma=0,previa=0,fijo=false;
+  const simple=new THREE.MeshLambertMaterial(),pocos=new THREE.SphereGeometry(1,16,12),gNuc=nuc.geometry;
   function calidad(n){
     nivel=n;const pr=Math.min(devicePixelRatio,NIVELES[n][0]);ren.setPixelRatio(pr);comp.setPixelRatio(pr);
+    /* el nivel ligero quita polvo y brillos de barniz, y calcula los orbitales con menos pasos */
+    const lig=n===LIGERO;polvo.visible=!lig;nuc.material=lig?simple:matNuc;nuc.geometry=lig?pocos:gNuc;balls.material=lig?simple:esfera;uOrb.pasos.value=lig?40:80;
     medir();
   }
   const pintar=()=>NIVELES[nivel][1]?comp.render():ren.render(esc,cam);
   const AZUL=new THREE.Color(0x1f9ff0),AMAR=new THREE.Color(0xffa41c);
 
   const DU=new THREE.Vector3(.12,.2,1).normalize();
-  let e=null,t0=0,reloj=0,ang=0,plano=0,planoMeta=0,gira=true;
+  let e=null,t0=0,reloj=0,ang=0,plano=0,planoMeta=0,gira=$("pausa").textContent!=="Girar";
   const ritmo=matchMedia("(prefers-reduced-motion:reduce)").matches?.5:1;
   let camara=false,dirMeta=new THREE.Vector3(.28,.55,1).normalize(),usaDir=true;
   const M=new THREE.Matrix4(),v=new THREE.Vector3(),q0=new THREE.Quaternion(),s=new THREE.Vector3();
@@ -1044,13 +1255,10 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
   /* ===== ORBITALES: la función de onda del hidrógeno, dibujada rayo por rayo ===== */
   const LADO=4.1,gOrb=new THREE.Group();gOrb.visible=false;esc.add(gOrb);
   /* ejes de química (x,y,z) = ejes de la escena (z,x,y): así z apunta hacia arriba */
-  const ANG=[["1."],["z","x","y"],["3.*z*z-1.","x*z","y*z","x*y","x*x-y*y"],
-    ["z*(5.*z*z-3.)","x*(5.*z*z-1.)","y*(5.*z*z-1.)","x*y*z","z*(x*x-y*y)","x*(x*x-3.*y*y)","y*(3.*x*x-y*y)"]];
-  const angJS=ANG.map(l=>l.map(f=>new Function("x","y","z","return "+f)));
-  const uOrb={coef:{value:new Float32Array(7)},L:{value:0},forma:{value:0},k:{value:1},iso:{value:.1},corte:{value:0},t:{value:0},alto:{value:800},ver:{value:1}};
+  const uOrb={coef:{value:new Float32Array(7)},L:{value:0},forma:{value:0},k:{value:1},iso:{value:.1},corte:{value:0},t:{value:0},alto:{value:800},ver:{value:1},pasos:{value:80}};
   const orbM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,side:THREE.BackSide,premultipliedAlpha:true,uniforms:uOrb,
     vertexShader:"varying vec3 vP;varying vec3 vO;void main(){vP=position;vO=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:`uniform float coef[7];uniform int L,forma;uniform float k,iso,corte,ver;varying vec3 vP,vO;
+    fragmentShader:`uniform float coef[7];uniform int L,forma;uniform float k,iso,corte,ver,pasos;varying vec3 vP,vO;
       float Y(vec3 d){float x=d.z,y=d.x,z=d.y;
         ${ANG.flatMap((l,i)=>l.map((f,j)=>`if(forma==${i*i+j})return ${f};`)).join("\n        ")}
         return 1.;}
@@ -1065,9 +1273,9 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
             if(a<z){float f=psi(vO+d*a);if(abs(f)>iso){float m=pow(min(abs(f),1.6),.55);o=vec4(mix(tono(f)*.22,tono(f)*1.25+vec3(.12),m)*.95,.95);}
               else o=vec4(0.);}}
           else if(d.z>0.)z=min(z,tp);}
-        float dt=(z-a)/80.,ant=psi(vO+d*a);if(dt<=0.)discard;
+        float dt=(z-a)/pasos,ant=psi(vO+d*a);if(dt<=0.)discard;
         for(int i=1;i<=80;i++){
-          if(o.a>.96)break;
+          if(o.a>.96||float(i)>pasos)break;
           float t=a+dt*float(i),f=psi(vO+d*t),g0=abs(ant)-iso,g1=abs(f)-iso;
           if(g0*g1<0.){
             vec3 p=vO+d*(t-dt*g1/(g1-g0));float sg=g1>0.?f:ant;vec2 e=vec2(.02,0.);
@@ -1108,27 +1316,14 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
   let oClave="",oT0=0;
   function orbital(n,l,m,corte){
     uOrb.corte.value=corte?1:0;const cl=n+"-"+l+"-"+m;if(cl===oClave)return;oClave=cl;oT0=reloj;
-    /* polinomio de Laguerre asociado */
-    const K=n-l-1,al=2*l+1,co=new Array(7).fill(0),comb=(a,b)=>{let r=1;for(let i=1;i<=b;i++)r*=(a-b+i)/i;return r;};let fa=1;
-    for(let i=0;i<=K;i++){if(i)fa*=i;co[i]=(i%2?-1:1)*comb(K+al,K-i)/fa;}
-    const rad=q=>{let s=0;for(let i=6;i>=0;i--)s=s*q+co[i];return s*Math.pow(q,l)*Math.exp(-q/2);};
-    /* reparte los puntos con la probabilidad real de encontrar ahí al electrón */
-    const Q=2+n*13,NT=3000,ac=new Float64Array(NT+1);for(let i=1;i<=NT;i++){const q=(i-.5)/NT*Q;ac[i]=ac[i-1]+(q*rad(q))**2;}
-    const enQ=u=>{u*=ac[NT];let a=0,b=NT;while(b-a>1){const c=(a+b)>>1;ac[c]<u?a=c:b=c;}return (a+(u-ac[a])/(ac[b]-ac[a]||1))/NT*Q;};
-    const f=angJS[l][m],dir=()=>{const z=Math.random()*2-1,a=Math.random()*6.2832,s=Math.sqrt(1-z*z);return[s*Math.cos(a),s*Math.sin(a),z];};
-    let mx=0;for(let i=0;i<3000;i++)mx=Math.max(mx,f(...dir())**2);mx*=1.05;
-    const k=enQ(.997)/LADO,val=[];
-    for(let i=0;i<NP;i++){let d,y;do{d=dir();y=f(...d);}while(y*y<Math.random()*mx);
-      const q=enQ(Math.random()*.997),w=rad(q)*y,r=q/k;opP[i*3]=d[1]*r;opP[i*3+1]=d[2]*r;opP[i*3+2]=d[0]*r;opS[i]=Math.sign(w);val.push(Math.abs(w));}
-    val.sort((a,b)=>a-b);const nor=val[Math.floor(NP*.9)];
-    uOrb.coef.value.set(co.map(c=>c/nor));uOrb.L.value=l;uOrb.forma.value=l*l+m;uOrb.k.value=k;uOrb.iso.value=val[Math.floor(NP*.1)]/nor;
+    const {co,nor,k,iso,P,S}=nubeOrbital(n,l,m,NP);opP.set(P);opS.set(S);
+    uOrb.coef.value.set(co.map(c=>c/nor));uOrb.L.value=l;uOrb.forma.value=l*l+m;uOrb.k.value=k;uOrb.iso.value=iso;
     opG.attributes.position.needsUpdate=opG.attributes.signo.needsUpdate=true;
   }
 
   /* ===== UNIR ÁTOMOS ===== */
   const gMol=new THREE.Group();gMol.visible=false;esc.add(gMol);
-  const ESC=1.7,CPK={H:0xc3d0d8,C:0x3d474e,N:0x2f5bff,O:0xf0281a,F:0x8be04e,Na:0x9a58f0,Mg:0x4fc06a,S:0xf5c81e,Cl:0x2fc84a,K:0x7d3fd6,Ca:0x5fd08a,Li:0xc06af5,Al:0x8c98a6,Br:0x9a3b22,Fe:0xb8783a};
-  const COV={H:.31,C:.76,N:.71,O:.66,F:.57,Na:1.66,Mg:1.41,S:1.05,Cl:1.02,K:2.03,Ca:1.76,Li:1.28,Al:1.21,Br:1.20,Fe:1.32};
+  const ESC=1.7;
   const esfera=new THREE.MeshPhysicalMaterial({roughness:.26,clearcoat:1,clearcoatRoughness:.1});
   esfera.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <opaque_fragment>",`
       float ndv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);outgoingLight+=mix(vColor,vec3(.5,.8,1.),.25)*pow(1.-ndv,2.8)*1.1;
@@ -1363,28 +1558,45 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
     planoMeta=planoMeta?0:1;$("plano").setAttribute("aria-pressed",!!planoMeta);
     dirMeta=planoMeta?DP:D3;encuadrar(true);
   };
+  $("plano").setAttribute("aria-pressed","false");
+  if($("etiq").getAttribute("aria-pressed")==="false")capas.forEach(c=>c.et.visible=false);
   $("etiq").onclick=()=>{const on=!capas[0].et.visible;capas.forEach(c=>c.et.visible=on);$("etiq").setAttribute("aria-pressed",on)};
   $("centrar").onclick=()=>encuadrar(true);
 
-  atomo={mostrar,modo:ponerModo,orbital,mezclar};mostrar(actual);
-  if(modo!=="atomo")cambiarModo(modo);
+  quitarPlano();conectar({mostrar,modo:ponerModo,orbital,mezclar});
+  /* quita este 3D por completo; con motivo, deja en su lugar el átomo plano */
+  let viva=true;
+  function apagar(motivo){
+    if(!viva)return;viva=false;ren.setAnimationLoop(null);ro.disconnect();ctl.dispose();ren.domElement.remove();ren.dispose();
+    if(motivo!==undefined)ponerPlano(motivo);
+  }
+  /* si el celular se queda sin memoria gráfica: átomo plano al instante y un segundo intento, ligero */
+  ren.domElement.addEventListener("webglcontextlost",()=>{
+    if(!viva)return;const otra=++caidas<2;apagar(otra?"":"equipo");
+    if(otra){const volver=()=>{if(document.hidden)document.addEventListener("visibilitychange",volver,{once:true});else setTimeout(()=>arrancar(3),1200);};volver();}
+  });
   /* prepara los otros modos en segundo plano para que abran sin tirón */
-  setTimeout(()=>{const a=ren.getRenderTarget();if(NIVELES[nivel][1])ren.setRenderTarget(comp.renderTarget1);for(const g of [gOrb,gMol])ren.compileAsync(g,cam,esc).catch(()=>{});ren.setRenderTarget(a);},600);
+  setTimeout(()=>{const a=ren.getRenderTarget();if(NIVELES[nivel][1])ren.setRenderTarget(comp.renderTarget1);if(viva)for(const g of [gOrb,gMol])ren.compileAsync(g,cam,esc).catch(()=>{});ren.setRenderTarget(a);},600);
   cam.position.copy(dirMeta).setLength(distancia());camara=false;
   document.fonts?.ready.then(()=>capas.forEach(c=>c.cant&&rotular(c,c.n===e.capas.length-1)));
-  let ant=performance.now(),ant0=ant;
+  let ant=performance.now(),ant0=ant,lenta=false;const inicio=ant;
   ren.setAnimationLoop(t=>{const dt=Math.min(.05,Math.max(0,(t-ant)/1000));const real=t-ant0;ant0=t;ant=t;paso(dt);pintar();
-    if(real<200&&reloj>1.5){
-      suma+=real;
-      if(++cuadros===50){
-        const media=suma/50;cuadros=suma=0;
-        /* si bajar la calidad no ayudó, el límite es de la pantalla o del sistema: se restaura */
-        if(previa&&media>previa*.88){calidad(nivel-1);fijo=true;previa=0;}
-        else if(!fijo&&media>36&&nivel<3){previa=media;calidad(nivel+1);}
-        else previa=0;
-      }
-    }
+    /* un tirón suelto (cambio de pestaña, algo cargando) no cuenta; varios seguidos sí */
+    const cuenta=real<200||lenta;lenta=real>=200;
+    if(cuenta&&(reloj>1.5||t-inicio>2000)){suma+=Math.min(real,1000);if(++cuadros===50||(suma>2500&&cuadros>4))ajustar();}
   });
+  function ajustar(){
+    const media=suma/cuadros;cuadros=suma=0;
+    /* subir no funcionó: regresa al nivel que iba bien */
+    if(subio&&media>30){subio=puedeSubir=false;calidad(nivel+1);guardar();return;}
+    subio=false;
+    /* si bajar la calidad no ayudó, el límite es de la pantalla o del sistema: se restaura */
+    if(previa&&previa<=60&&media>previa*.88){calidad(desde);fijo=true;previa=0;}
+    else if((!fijo||media>60)&&media>36&&nivel<(media>60?LIGERO:3)){previa=media;desde=nivel;puedeSubir=false;calidad(Math.min(LIGERO,nivel+(media>120?2:1)));}
+    /* ni en ligero se mueve (menos de 4 cuadros por segundo) */
+    else if(nivel===LIGERO&&media>250){if(++malas>1)apagar("lento");}
+    else{previa=malas=0;if(puedeSubir&&nivel>TOPE&&media<20){subio=true;calidad(nivel-1);}else guardar();}
+  }
   window.__atomo={geo:geometria,mol:()=>({fase:mFase,atomos:ats.length,electrones:els.length,libres:ats.map((_,i)=>els.filter(e=>e.b<0&&e.en===i).length),enlaces:enl.map((b,k)=>[b.o,els.filter(e=>e.b===k).length])}),avanzar(seg){for(let i=0;i<seg*30;i++)paso(1/30);pintar()},calidad,nivel:()=>nivel,info:()=>({nucleones:nuc.count,electrones:elec.count,capas:capas.filter(c=>c.g.visible).length})};
 }
 </script>
@@ -1401,7 +1613,7 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
         <h3>Conteo de visitas</h3>
         <p>Para saber cuánto se usa la página, un contador propio anota la fecha y la hora, qué elementos y sustancias se abren, el tipo de equipo, la zona horaria, el sitio desde el que llegaste y un código que cambia cada día. No guarda tu dirección IP. Los registros se borran después de unos 13 meses.</p>
         <h3>Qué se guarda en tu equipo</h3>
-        <p>Solo la voz que eliges para «Escuchar», para recordarla en tu próxima visita. Puedes borrarla al limpiar los datos del sitio en tu navegador.</p>
+        <p>Solo la voz que eliges para «Escuchar» y la calidad del dibujo que mejor le va a tu equipo, para recordarlas en tu próxima visita. Puedes borrarlas al limpiar los datos del sitio en tu navegador.</p>
         <h3>Servicios de otras empresas</h3>
         <p>Para mostrar la página, tu navegador se conecta con estos servicios, que reciben datos técnicos como tu dirección IP y el tipo de navegador:</p>
         <ul>
@@ -1485,7 +1697,7 @@ function iniciar(THREE,OrbitControls,{EffectComposer,RenderPass,UnrealBloomPass,
     responsable:"tablaperiodica3d.com", /* tu marca o nombre comercial */
     domicilio:"Reynosa, Tamaulipas, México",
     correo:"contacto@tablaperiodica3d.com", /* al poner un correo con @ se activa el enlace mailto: */
-    fecha:"29 de diciembre de 2026"
+    fecha:"31 de diciembre de 2026"
   };
   const caja=document.getElementById("legal");
   caja.querySelectorAll("[data-legal]").forEach(n=>{
